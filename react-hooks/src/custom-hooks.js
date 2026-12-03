@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import useSWR from "swr";
 
 // 1. useOnlineStatus hook
 // This hook tracks user's network status
@@ -128,4 +129,70 @@ export function useFetch(url) {
     data: result.data,
     error: loading ? null : result.error,
   };
+}
+
+// 5. useFetch with useSWR
+export function useFetchSWR(url) {
+  const fetcher = (url) => fetch(url).then((res) => res.json());
+  const endpoint = url;
+  const { data, error } = useSWR(endpoint, fetcher);
+
+  return {
+    data,
+    loading: !data && !error,
+    error,
+  };
+}
+
+// 6. useTime
+export function useTime() {
+  const [time, setTime] = useState(new Date());
+
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      setTime(new Date());
+    }, 1000);
+
+    return () => clearInterval(intervalId);
+  }, []);
+
+  return time;
+}
+
+// 7. useScrollSpy
+// -- tracking the active section on scroll
+// -- uses IntersectionObserver API to identify visible section 'id'
+// @params: sectionIds - list of IDs to monitor
+// @return: string - id of the currently active section
+export function useScrollSpy(sectionIds) {
+  const [activeId, setActiveId] = useState(sectionIds[0] ?? "");
+
+  useEffect(() => {
+    const options = {
+      root: null, // browser viewport; default
+      rootMargin: "-40% 0px -55% 0px", // root's bounding box
+      scrollMargin: 0, // scroll container clipping rectangle
+      threshold: 0, // % visibility at which to invoke callback
+      delay: 0, // min delay between notifications
+      trackVisibility: true, // whether to track target visibility
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting())
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+
+      if (visible) setActiveId(visible.target.id);
+    }, options);
+
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id);
+      observer.observe(el);
+    });
+
+    // stop observer on unmount
+    return () => observer.disconnect();
+  }, [sectionIds]);
+
+  return activeId;
 }
